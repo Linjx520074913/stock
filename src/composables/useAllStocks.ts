@@ -10,22 +10,59 @@ export function useAllStocks() {
     const total = ref(0);
 
     // ==========================
-    // 获取全市场 A 股列表
+    // 获取全市场 A 股列表（分页获取）
     // ==========================
     async function getAllAStocks(): Promise<StockBasic[]> {
-        const url =
-            "https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=5000&fs=m:0+t:6,m:0+t:13,m:1+t:2,m:1+t:23&fields=f12,f14";
-
-        const res = await axios.get(url);
-        const diffData = res.data.data?.diff || {};
-
-        // Convert object to array
-        const list = Object.values(diffData);
-
-        return list.map((item: any) => ({
-            code: item.f12,
-            name: item.f14,
-        }));
+        const allStocks: StockBasic[] = [];
+        let pageNum = 1;
+        const pageSize = 100;
+        
+        // 使用更宽泛的筛选条件，只获取主板A股
+        // m:0 = 深市, m:1 = 沪市
+        // t:6 = A股, t:80 = 存托凭证等
+        const baseUrl = "https://push2.eastmoney.com/api/qt/clist/get";
+        
+        while (true) {
+            const url = `${baseUrl}?pn=${pageNum}&pz=${pageSize}&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23&fields=f12,f14`;
+            
+            try {
+                const res = await axios.get(url);
+                const data = res.data.data;
+                
+                if (!data || !data.diff) break;
+                
+                const diffData = data.diff;
+                const stocks = Object.values(diffData).map((item: any) => ({
+                    code: item.f12,
+                    name: item.f14,
+                }));
+                
+                allStocks.push(...stocks);
+                
+                // 更新进度
+                progress.value = allStocks.length;
+                if (data.total) {
+                    total.value = Math.min(data.total, 5000); // 限制最大数量避免请求过多
+                }
+                
+                // 如果获取的数据少于页面大小，说明已经是最后一页
+                if (stocks.length < pageSize) break;
+                
+                // 限制最大获取数量，避免请求过多导致封IP
+                if (allStocks.length >= 5000) break;
+                
+                pageNum++;
+                
+                // 避免请求过快
+                await new Promise(r => setTimeout(r, 100));
+                
+            } catch (error) {
+                console.error(`获取第${pageNum}页数据失败:`, error);
+                break;
+            }
+        }
+        
+        return allStocks;
     }
 
     // ==========================
