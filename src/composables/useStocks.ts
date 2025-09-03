@@ -14,9 +14,16 @@ export interface StockData {
     name: string;
     price: number;       // 最新价
     high: number;        // 最高
+    low?: number;        // 最低
+    open?: number;       // 开盘价
     prevClose: number;   // 昨收
     volume: number;      // 成交量
+    amount?: number;     // 成交额
     turnoverRate: number;// 换手率 %
+    pe?: number;         // 市盈率
+    pb?: number;         // 市净率
+    marketCap?: number;  // 总市值
+    circulationMarketCap?: number; // 流通市值
 }
 
 export function useStocks() {
